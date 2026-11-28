@@ -24,6 +24,10 @@ export const initSocket = (io: Server) => {
   io.use(isSocketValid);
 
   io.on('connection', (socket: Socket) => {
+    if (socket.data.userId) {
+      socket.join(`user:${socket.data.userId}`);
+    }
+
     socket.on(
       'newMessage',
       async (data: ChatMessage, senderId: number, callback) => {
@@ -49,7 +53,9 @@ export const initSocket = (io: Server) => {
 
           socket.to(String(message.roomId)).emit('newMessage', message);
 
-          socket.broadcast.emit('newMessageNotification', message.receiverId);
+          socket
+            .to(`user:${message.receiverId}`)
+            .emit('newMessageNotification', message.receiverId);
         } catch (err: unknown) {
           console.error(`[socket] error in 'newMessage' handler:`, err);
           callback({
@@ -146,7 +152,9 @@ export const initSocket = (io: Server) => {
           });
 
           if (notification) {
-            socket.broadcast.emit('notification', receiverId, notification);
+            socket
+              .to(`user:${receiverId}`)
+              .emit('notification', receiverId, notification);
           }
         } catch (err: unknown) {
           handleSocketError(socket, 'notification', err);

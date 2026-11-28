@@ -31,6 +31,12 @@ const roomRepository = {
           },
         },
         messages: {
+          where: {
+            unread: true,
+            senderId: {
+              not: userId,
+            },
+          },
           select: {
             id: true,
             unread: true,

@@ -50,6 +50,15 @@ const setup = () => {
   });
 
   const eventHandlers: Record<string, (...args: never[]) => void> = {};
+  const roomEmits = new Map<string, ReturnType<typeof vi.fn>>();
+  const getRoomEmit = (room: string) => {
+    let fn = roomEmits.get(room);
+    if (!fn) {
+      fn = vi.fn();
+      roomEmits.set(room, fn);
+    }
+    return fn;
+  };
   const emitToRoom = vi.fn();
   const broadcastEmit = vi.fn();
   const emit = vi.fn();
@@ -58,7 +67,12 @@ const setup = () => {
     on: vi.fn((event: string, handler: (...args: never[]) => void) => {
       eventHandlers[event] = handler;
     }),
-    to: vi.fn(() => ({ emit: emitToRoom })),
+    to: vi.fn((room: string) => ({
+      emit: (...args: unknown[]) => {
+        emitToRoom(...args);
+        getRoomEmit(room)(...args);
+      },
+    })),
     broadcast: { emit: broadcastEmit },
     emit,
     join: vi.fn(),
@@ -68,12 +82,18 @@ const setup = () => {
   initSocket(io as never);
   (connectionHandler as (socket: unknown) => void)(socket);
 
-  return { eventHandlers, emitToRoom, broadcastEmit, socket };
+  return { eventHandlers, emitToRoom, getRoomEmit, broadcastEmit, socket };
 };
 
 const notificationUser = { id: AUTH_USER, name: 'Alice', username: 'alice' };
 
 describe('socket newMessage handler', () => {
+  it('joins the authenticated user personal room on connect', () => {
+    const { socket } = setup();
+
+    expect(socket.join).toHaveBeenCalledWith(`user:${AUTH_USER}`);
+  });
+
   it('uses the socket authenticated user as the sender, ignoring a spoofed payload senderId', async () => {
     sendMessageMock.mockResolvedValue({
       id: 1,
@@ -83,7 +103,7 @@ describe('socket newMessage handler', () => {
       content: 'hello',
       unread: true,
     });
-    const { eventHandlers, emitToRoom, broadcastEmit } = setup();
+    const { eventHandlers, getRoomEmit, broadcastEmit, socket } = setup();
     const callback = vi.fn();
 
     await eventHandlers['newMessage'](payload, AUTH_USER, callback);
@@ -94,11 +114,17 @@ describe('socket newMessage handler', () => {
       success: true,
       message: expect.any(Object),
     });
-    expect(emitToRoom).toHaveBeenCalledWith('newMessage', expect.any(Object));
-    expect(broadcastEmit).toHaveBeenCalledWith(
+    expect(socket.to).toHaveBeenCalledWith('5');
+    expect(getRoomEmit('5')).toHaveBeenCalledWith(
+      'newMessage',
+      expect.any(Object)
+    );
+    expect(socket.to).toHaveBeenCalledWith(`user:${OTHER_USER}`);
+    expect(getRoomEmit(`user:${OTHER_USER}`)).toHaveBeenCalledWith(
       'newMessageNotification',
       OTHER_USER
     );
+    expect(broadcastEmit).not.toHaveBeenCalled();
   });
 
   it('returns an error callback and does not emit when the user is not a member of the room', async () => {
@@ -167,7 +193,7 @@ describe('socket joinRoom/leaveRoom handlers', () => {
 
     await eventHandlers['joinRoom']('5', AUTH_USER, callback);
 
-    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.join).not.toHaveBeenCalledWith('5');
     expect(callback).not.toHaveBeenCalled();
   });
 
@@ -203,7 +229,7 @@ describe('socket joinRoom/leaveRoom handlers', () => {
 
     await eventHandlers['joinRoom']('5', AUTH_USER, callback);
 
-    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.join).not.toHaveBeenCalledWith('5');
     expect(callback).toHaveBeenCalledWith({
       status: 'error',
       message: 'database unavailable',
@@ -234,25 +260,27 @@ describe('socket joinRoom/leaveRoom handlers', () => {
 });
 
 describe('socket notification handler', () => {
-  it('broadcasts the notification to other clients on success', async () => {
+  it('delivers the notification to the receiver personal room on success', async () => {
     notificationRepository.create.mockResolvedValue({
       id: 1,
       senderId: AUTH_USER,
       receiverId: OTHER_USER,
       content: 'Alice (@alice) followed you',
     });
-    const { eventHandlers, broadcastEmit } = setup();
+    const { eventHandlers, getRoomEmit, broadcastEmit, socket } = setup();
 
     await eventHandlers['notification'](notificationUser, OTHER_USER, 'follow');
 
     expect(notificationRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ senderId: AUTH_USER, receiverId: OTHER_USER })
     );
-    expect(broadcastEmit).toHaveBeenCalledWith(
+    expect(socket.to).toHaveBeenCalledWith(`user:${OTHER_USER}`);
+    expect(getRoomEmit(`user:${OTHER_USER}`)).toHaveBeenCalledWith(
       'notification',
       OTHER_USER,
       expect.any(Object)
     );
+    expect(broadcastEmit).not.toHaveBeenCalled();
   });
 
   it('emits a socketError instead of crashing when the notification insert throws (DB error)', async () => {

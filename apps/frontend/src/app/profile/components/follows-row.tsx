@@ -34,10 +34,7 @@ const Follows = ({
   });
 
   return (
-    <div
-      key={crypto.randomUUID()}
-      className="p-4 flex items-center justify-between hover:bg-secondary/40 cursor-pointer transition-all"
-    >
+    <div className="p-4 flex items-center justify-between hover:bg-secondary/40 cursor-pointer transition-all">
       <section className="flex items-center justify-between group">
         <div className="flex items-center gap-4">
           <Avatar>

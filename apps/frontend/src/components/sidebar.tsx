@@ -9,7 +9,7 @@ import { Feather, LogOut, UserRound } from "lucide-react";
 import { useRouter } from "nextjs-toploader/app";
 import { toast } from "sonner";
 
-import { Activity, ReactNode, useEffect, useState } from "react";
+import { Activity, ReactNode, useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -38,7 +38,7 @@ type Props = {
   children: ReactNode;
 };
 
-let links: Array<{ title: string; url: string }> = [
+const BASE_LINKS: ReadonlyArray<{ title: string; url: string }> = [
   {
     title: "Home",
     url: "/home",
@@ -144,17 +144,15 @@ const Sidebar = ({ children }: Props) => {
     renderAsideVisible(path);
   }, [path]);
 
-  useEffect(() => {
-    const updatedlinks: Array<{ title: string; url: string }> = links.map(
-      (link) => {
-        if (link.title === "Profile") {
-          link.url = `/profile/${user?.id}`;
-        }
-        return link;
-      },
-    );
-    links = updatedlinks;
-  }, [user]);
+  const links = useMemo(
+    () =>
+      BASE_LINKS.map((link) =>
+        link.title === "Profile"
+          ? { ...link, url: user?.id ? `/profile/${user.id}` : "" }
+          : link,
+      ),
+    [user?.id],
+  );
 
   const logOut = () => {
     mutation.mutate();
@@ -187,7 +185,7 @@ const Sidebar = ({ children }: Props) => {
             {links.map((link) => {
               return (
                 <button
-                  key={crypto.randomUUID()}
+                  key={link.title}
                   className={cn(
                     "text-lg flex items-center gap-6 w-fit hover:bg-muted transition-all py-3 rounded-4xl lg:px-8 relative p-3!",
                     path.includes("/messages") && "p-3! translate-x-2",

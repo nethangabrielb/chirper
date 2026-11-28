@@ -1,3 +1,4 @@
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import useUser from "@/stores/user.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -81,6 +82,8 @@ const EditProfileDialog = ({ children }: { children: ReactNode }) => {
   const user = useUser((state) => state.user) as User;
   const [avatarPreview, setAvatarPreview] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<File | null>(null);
+  const avatarPreviewUrl = useObjectUrl(avatarPreview);
+  const coverPreviewUrl = useObjectUrl(coverPreview);
   const avatarInputRef = useRef<null | HTMLInputElement>(null);
   const coverInputRef = useRef<null | HTMLInputElement>(null);
 
@@ -219,11 +222,7 @@ const EditProfileDialog = ({ children }: { children: ReactNode }) => {
                   <Camera size={24}></Camera>
                 </button>
                 <img
-                  src={
-                    coverPreview
-                      ? URL.createObjectURL(coverPreview)
-                      : (user?.cover ?? "/blue.jpg")
-                  }
+                  src={coverPreviewUrl ?? user?.cover ?? "/blue.jpg"}
                   alt="Default profile cover"
                   className="h-full w-full object-cover"
                 />
@@ -240,11 +239,7 @@ const EditProfileDialog = ({ children }: { children: ReactNode }) => {
                     <Camera size={24}></Camera>
                   </button>
                   <img
-                    src={
-                      avatarPreview
-                        ? URL.createObjectURL(avatarPreview)
-                        : user?.avatar
-                    }
+                    src={avatarPreviewUrl ?? user?.avatar}
                     alt={`@${user?.username}'s avatar`}
                     className="size-[108px] object-cover rounded-full"
                   />

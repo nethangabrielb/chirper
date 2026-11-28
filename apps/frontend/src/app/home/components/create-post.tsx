@@ -2,10 +2,9 @@
 
 import PostSchema from "@/app/home/schema/create-post.schema";
 import { NewPost } from "@/app/home/types/create-post.type";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import useGuestDialog from "@/stores/guest-dialog.store";
 import useUser from "@/stores/user.store";
-import data from "@emoji-mart/data/sets/14/twitter.json";
-import Picker from "@emoji-mart/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Image, Smile, X } from "lucide-react";
@@ -15,6 +14,7 @@ import { toast } from "sonner";
 import React, { Activity, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/button";
+import LazyEmojiPicker from "@/components/lazy-emoji-picker";
 import { TooltipIcon } from "@/components/tool-tip-icon";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
@@ -28,27 +28,6 @@ type Props = {
   refetch: () => Promise<void>;
 };
 
-type EmojiPickerProps = {
-  handleEmojiSelect: (emoji: any) => void;
-  openEmojiPicker: boolean;
-  setOpenEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-const EmojiPicker = React.memo(
-  ({
-    handleEmojiSelect,
-    openEmojiPicker,
-    setOpenEmojiPicker,
-  }: EmojiPickerProps) => (
-    <Picker
-      data={data}
-      onEmojiSelect={handleEmojiSelect}
-      searchPosition="sticky"
-      onClickOutside={() => openEmojiPicker && setOpenEmojiPicker(false)}
-    />
-  ),
-);
-
 const CreatePost = ({ refetch }: Props) => {
   const [displayIndicator, setDisplayIndicator] = useState(false);
   const [dashOffset, setDashOffset] = useState(565.48);
@@ -56,6 +35,7 @@ const CreatePost = ({ refetch }: Props) => {
   const [inputDisabled, setInputDisabled] = useState(true);
   const [openEmojiPicker, setOpenEmojiPicker] = useState(false);
   const [filePreview, setFilePreview] = useState<File | null>(null);
+  const filePreviewUrl = useObjectUrl(filePreview);
   const fileInput = useRef<null | HTMLInputElement>(null);
   const openGuestDialog = useGuestDialog((state) => state.setOpenGuestDialog);
   const user = useUser((state) => state.user) as User;
@@ -242,10 +222,10 @@ const CreatePost = ({ refetch }: Props) => {
             maxLength={250}
             disabled={mutation.isPending}
           />
-          {filePreview && (
+          {filePreviewUrl && (
             <div className="relative">
               <img
-                src={URL.createObjectURL(filePreview)}
+                src={filePreviewUrl}
                 alt="User Icon"
                 className={cn(
                   "rounded-lg border h-full w-full object-cover",
@@ -310,11 +290,12 @@ const CreatePost = ({ refetch }: Props) => {
                   e.preventDefault();
                 }}
               >
-                <EmojiPicker
-                  handleEmojiSelect={handleEmojiSelect}
-                  openEmojiPicker={openEmojiPicker}
-                  setOpenEmojiPicker={setOpenEmojiPicker}
-                />
+                {openEmojiPicker && (
+                  <LazyEmojiPicker
+                    onEmojiSelect={handleEmojiSelect}
+                    onClickOutside={() => setOpenEmojiPicker(false)}
+                  />
+                )}
               </div>
             </button>
           </div>

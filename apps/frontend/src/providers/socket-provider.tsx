@@ -2,7 +2,6 @@
 
 import { socket } from "@/socket/client";
 import useUser from "@/stores/user.store";
-import _ from "lodash";
 
 import { ReactNode, useEffect, useRef } from "react";
 
@@ -16,7 +15,7 @@ const SocketProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (user?.id !== prevUser?.current?.id) {
-      if (!_.isEmpty(user) && socket.disconnected) {
+      if (Boolean(user?.id) && socket.disconnected) {
         socket.connect();
       }
     }

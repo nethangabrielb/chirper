@@ -1,7 +1,6 @@
 import { Login } from "@/app/login/components/form";
 import { ConfirmUser } from "@/app/onboarding/components/form";
 import { Register } from "@/app/register/components/form";
-import _ from "lodash";
 import type { Path, UseFormRegister } from "react-hook-form";
 
 import { Input } from "@/components/ui/input";
@@ -28,12 +27,16 @@ const InputSharp = <T extends Register | ConfirmUser | Login>({
   onChange,
   type = "text",
 }: Props<T>) => {
+  const labelStr = String(label);
+  const formattedLabel =
+    label === "confirmPassword"
+      ? "Confirm password"
+      : labelStr.charAt(0).toUpperCase() + labelStr.slice(1);
+
   return (
     <div className="flex flex-col gap-2 relative">
       <Label className="font-bold text-lg tracking-tighter">
-        {label === "confirmPassword"
-          ? "Confirm password"
-          : _.upperFirst(label as string)}
+        {formattedLabel}
       </Label>
       {children ? (
         <Input

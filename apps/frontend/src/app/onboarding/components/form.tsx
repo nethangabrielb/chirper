@@ -1,5 +1,6 @@
 "use client";
 
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
@@ -52,6 +53,7 @@ const ConfirmForm = ({ user }: Props) => {
   const queryClient = useQueryClient();
   const [mouseEnter, setMouseEnter] = useState<boolean>(false);
   const [filePreview, setFilePreview] = useState<File | null>(null);
+  const filePreviewUrl = useObjectUrl(filePreview);
   const fileInput = useRef<null | HTMLInputElement>(null);
   const {
     register,
@@ -152,7 +154,7 @@ const ConfirmForm = ({ user }: Props) => {
             type="button"
           >
             <img
-              src={filePreview ? URL.createObjectURL(filePreview) : user.avatar}
+              src={filePreviewUrl ?? user.avatar}
               alt="User Icon"
               className={cn(
                 "rounded-full border h-full object-cover size-[130px]",

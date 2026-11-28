@@ -2,11 +2,10 @@
 
 import { newComment } from "@/app/post/schema/comment";
 import { Comment } from "@/app/post/types/coment";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import notificationHandler from "@/socket/handlers/notification";
 import useGuestDialog from "@/stores/guest-dialog.store";
 import useUser from "@/stores/user.store";
-import data from "@emoji-mart/data/sets/14/twitter.json";
-import Picker from "@emoji-mart/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   QueryObserverResult,
@@ -22,6 +21,7 @@ import { toast } from "sonner";
 import React, { Activity, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/button";
+import LazyEmojiPicker from "@/components/lazy-emoji-picker";
 import { TooltipIcon } from "@/components/tool-tip-icon";
 import { Progress } from "@/components/ui/progress";
 
@@ -40,27 +40,6 @@ type Props = {
   postUserId: number;
 };
 
-type EmojiPickerProps = {
-  handleEmojiSelect: (emoji: any) => void;
-  openEmojiPicker: boolean;
-  setOpenEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-const EmojiPicker = React.memo(
-  ({
-    handleEmojiSelect,
-    openEmojiPicker,
-    setOpenEmojiPicker,
-  }: EmojiPickerProps) => (
-    <Picker
-      data={data}
-      onEmojiSelect={handleEmojiSelect}
-      searchPosition="sticky"
-      onClickOutside={() => openEmojiPicker && setOpenEmojiPicker(false)}
-    />
-  ),
-);
-
 const CreateReply = ({
   refetch,
   postId,
@@ -77,6 +56,7 @@ const CreateReply = ({
   const [openReplyControls, setOpenReplyControls] = useState(false);
   const [openEmojiPicker, setOpenEmojiPicker] = useState(false);
   const [filePreview, setFilePreview] = useState<File | null>(null);
+  const filePreviewUrl = useObjectUrl(filePreview);
   const fileInput = useRef<null | HTMLInputElement>(null);
   const openGuestDialog = useGuestDialog((state) => state.setOpenGuestDialog);
   const user = useUser((state) => state.user) as User;
@@ -129,10 +109,12 @@ const CreateReply = ({
         }
       } else if (data.status === "deleted") {
         toast.error(data.message);
-        await queryClient.invalidateQueries({ queryKey: ["post"] });
-        await queryClient.invalidateQueries({ queryKey: ["posts"] });
-        await queryClient.invalidateQueries({ queryKey: ["userProfilePage"] });
-        await queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["post"] }),
+          queryClient.invalidateQueries({ queryKey: ["posts"] }),
+          queryClient.invalidateQueries({ queryKey: ["userProfilePage"] }),
+          queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] }),
+        ]);
         router.back();
       } else {
         toast.error(data.message);
@@ -270,10 +252,10 @@ const CreateReply = ({
               setOpenReplyControls(true);
             }}
           />
-          {filePreview && (
+          {filePreviewUrl && (
             <div className="relative">
               <img
-                src={URL.createObjectURL(filePreview)}
+                src={filePreviewUrl}
                 alt="User Icon"
                 className={cn(
                   "rounded-lg border h-full w-full object-cover",
@@ -341,11 +323,12 @@ const CreateReply = ({
                   e.preventDefault();
                 }}
               >
-                <EmojiPicker
-                  handleEmojiSelect={handleEmojiSelect}
-                  openEmojiPicker={openEmojiPicker}
-                  setOpenEmojiPicker={setOpenEmojiPicker}
-                />
+                {openEmojiPicker && (
+                  <LazyEmojiPicker
+                    onEmojiSelect={handleEmojiSelect}
+                    onClickOutside={() => setOpenEmojiPicker(false)}
+                  />
+                )}
               </div>
             </button>
           </div>

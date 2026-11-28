@@ -1,9 +1,8 @@
 import PostSchema from "@/app/home/schema/create-post.schema";
 import { NewPost } from "@/app/home/types/create-post.type";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import useGuestDialog from "@/stores/guest-dialog.store";
 import useUser from "@/stores/user.store";
-import data from "@emoji-mart/data/sets/14/twitter.json";
-import Picker from "@emoji-mart/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image, Smile, X } from "lucide-react";
@@ -13,6 +12,7 @@ import { toast } from "sonner";
 import React, { Activity, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/button";
+import LazyEmojiPicker from "@/components/lazy-emoji-picker";
 import { TooltipIcon } from "@/components/tool-tip-icon";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -32,27 +32,6 @@ import { cn } from "@/lib/utils";
 
 import { User } from "@/types/user";
 
-type EmojiPickerProps = {
-  handleEmojiSelect: (emoji: any) => void;
-  openEmojiPicker: boolean;
-  setOpenEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-const EmojiPicker = React.memo(
-  ({
-    handleEmojiSelect,
-    openEmojiPicker,
-    setOpenEmojiPicker,
-  }: EmojiPickerProps) => (
-    <Picker
-      data={data}
-      onEmojiSelect={handleEmojiSelect}
-      searchPosition="sticky"
-      onClickOutside={() => openEmojiPicker && setOpenEmojiPicker(false)}
-    />
-  ),
-);
-
 export function CreatePostDialog({ children }: { children: React.ReactNode }) {
   const [displayIndicator, setDisplayIndicator] = useState(false);
   const [dashOffset, setDashOffset] = useState(565.48);
@@ -61,6 +40,7 @@ export function CreatePostDialog({ children }: { children: React.ReactNode }) {
   const [openDialog, setOpenDialog] = useState(false);
   const [openEmojiPicker, setOpenEmojiPicker] = useState(false);
   const [filePreview, setFilePreview] = useState<File | null>(null);
+  const filePreviewUrl = useObjectUrl(filePreview);
   const openGuestDialog = useGuestDialog((state) => state.setOpenGuestDialog);
   const fileInput = useRef<null | HTMLInputElement>(null);
   const user = useUser((state) => state.user) as User;
@@ -121,11 +101,10 @@ export function CreatePostDialog({ children }: { children: React.ReactNode }) {
     onSettled: async () => {
       setOpenDialog(false);
       setProgressValue(0);
-      await queryClient.invalidateQueries({ queryKey: ["post"] });
-      await queryClient.invalidateQueries({ queryKey: ["user"] });
-      await queryClient.invalidateQueries({ queryKey: ["posts"] });
-      await queryClient.invalidateQueries({ queryKey: ["userProfilePage"] });
-      await queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userProfilePage"] }),
+      ]);
     },
   });
 
@@ -258,10 +237,10 @@ export function CreatePostDialog({ children }: { children: React.ReactNode }) {
                 maxLength={250}
                 disabled={mutation.isPending}
               />
-              {filePreview && (
+              {filePreviewUrl && (
                 <div className="relative">
                   <img
-                    src={URL.createObjectURL(filePreview)}
+                    src={filePreviewUrl}
                     alt="User Icon"
                     className={cn(
                       "rounded-lg border h-full w-full object-cover",
@@ -326,11 +305,12 @@ export function CreatePostDialog({ children }: { children: React.ReactNode }) {
                       e.preventDefault();
                     }}
                   >
-                    <EmojiPicker
-                      handleEmojiSelect={handleEmojiSelect}
-                      openEmojiPicker={openEmojiPicker}
-                      setOpenEmojiPicker={setOpenEmojiPicker}
-                    />
+                    {openEmojiPicker && (
+                      <LazyEmojiPicker
+                        onEmojiSelect={handleEmojiSelect}
+                        onClickOutside={() => setOpenEmojiPicker(false)}
+                      />
+                    )}
                   </div>
                 </button>
               </div>

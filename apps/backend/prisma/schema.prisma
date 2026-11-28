@@ -85,6 +85,8 @@ model Post {
   notifications Notification[]
 
   @@index([userId, createdAt(sort: Desc)])
+  @@index([deleted, replyId, createdAt(sort: Desc), id(sort: Asc)])
+  @@index([replyId, deleted])
 }
 
 model PostLike {
@@ -96,6 +98,7 @@ model PostLike {
   createdAt DateTime @default(now())
 
   @@unique([userId, postId])
+  @@index([postId])
 }
 
 model Message {
@@ -128,6 +131,7 @@ model Bookmark {
   createdAt DateTime @default(now())
 
   @@unique([userId, postId])
+  @@index([postId])
 }
 
 model FederatedCredentials {

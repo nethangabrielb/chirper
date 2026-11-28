@@ -13,6 +13,24 @@ import type { RegistrationBody } from '../types/auth.ts';
 
 const UserRepository = {
   createNewUser: (data: RegistrationBody) => prisma.user.create({ data }),
+  existsById: (id: number) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    }),
+  findProfileById: (id: number) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        email: true,
+        avatar: true,
+        cover: true,
+        onboarded: true,
+      },
+    }),
   findById: (id: number) =>
     prisma.user.findUnique({
       where: { id },
@@ -87,6 +105,9 @@ const UserRepository = {
               },
             },
             replies: {
+              where: {
+                deleted: false,
+              },
               include: {
                 _count: {
                   select: {

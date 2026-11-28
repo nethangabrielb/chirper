@@ -151,7 +151,7 @@ const authController = (() => {
       return res.json({ authorized: true, isGuest: true });
     }
 
-    const verifyUser = await UserRepository.findById((user as User)?.id);
+    const verifyUser = await UserRepository.existsById((user as User)?.id);
 
     if (verifyUser) {
       return res.json({ authorized: true });

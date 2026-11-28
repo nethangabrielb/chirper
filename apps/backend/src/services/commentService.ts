@@ -1,5 +1,3 @@
-import { decode } from 'base64-arraybuffer';
-
 import commentRepository from '../repositories/commentRepository.ts';
 import postRepository from '../repositories/postRepository.ts';
 import { client } from '../supabase/client.ts';
@@ -18,15 +16,12 @@ const commentService = {
     }
 
     if (file) {
-      // decode buffer to base64 string
-      const base64 = file.buffer.toString('base64');
-
       // upload file image
       const { data, error } = await client.storage
         .from('images')
         .upload(
           `${commentData.userId}-postImage-${Date.now().toString()}-${crypto.randomUUID()}`,
-          decode(base64),
+          file.buffer,
           {
             cacheControl: '3600',
             contentType: file.mimetype,

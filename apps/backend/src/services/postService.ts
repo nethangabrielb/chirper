@@ -1,5 +1,3 @@
-import { decode } from 'base64-arraybuffer';
-
 import postRepository from '../repositories/postRepository.ts';
 import { client } from '../supabase/client.ts';
 import { Post } from '../types/post.ts';
@@ -9,15 +7,12 @@ const postService = {
     let updatedPost: Post;
 
     if (file) {
-      // decode buffer to base64 string
-      const base64 = file.buffer.toString('base64');
-
       // upload file image
       const { data, error } = await client.storage
         .from('images')
         .upload(
           `${post.userId}-postImage-${Date.now().toString()}-${crypto.randomUUID()}`,
-          decode(base64),
+          file.buffer,
           {
             cacheControl: '3600',
             contentType: file.mimetype,

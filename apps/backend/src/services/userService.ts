@@ -60,6 +60,12 @@ const UserService = {
     return user;
   },
 
+  getUserProfileById: async (id: number) => {
+    const user = await UserRepository.findProfileById(id);
+    if (!user) throw new Error('User not found');
+    return user;
+  },
+
   getAllUsers: async () => {
     return UserRepository.findAll();
   },

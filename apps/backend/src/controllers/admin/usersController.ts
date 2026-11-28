@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
 
-import { decode } from 'base64-arraybuffer';
 import jwt from 'jsonwebtoken';
-import _ from 'lodash';
 
 import followRepository from '../../repositories/followRepository.ts';
 import roomService from '../../services/roomService.ts';
@@ -32,10 +30,12 @@ const userController = (() => {
         if ((_req.user as User).isGuest) {
           return res.json({ status: 'success', data: _req.user });
         }
-        const updatedUser = await UserService.getUserById(user?.id);
-        const followers = await followRepository.findFollowers(user?.id);
-        const followings = await followRepository.findFollowings(user?.id);
-        const rooms = await roomService.getUserRooms(user?.id);
+        const [updatedUser, followers, followings, rooms] = await Promise.all([
+          UserService.getUserProfileById(user?.id),
+          followRepository.findFollowers(user?.id),
+          followRepository.findFollowings(user?.id),
+          roomService.getUserRooms(user?.id),
+        ]);
         const modifiedUser = {
           id: user?.id,
           name: updatedUser.name,
@@ -72,7 +72,7 @@ const userController = (() => {
           });
         }
 
-        const usersArray = _.concat(followingsUpdated, users);
+        const usersArray = [...followingsUpdated, ...users];
 
         return res.json({ status: 'success', data: usersArray });
       } else if (_req.query.user) {
@@ -157,47 +157,52 @@ const userController = (() => {
 
       // check if there is file
       if (req.files && !Array.isArray(req.files)) {
-        for (const keys in req.files) {
-          // decode buffer to base64 string
-          const base64 = req.files[keys][0].buffer.toString('base64');
+        const files = req.files;
+        const fileKeys = Object.keys(files).filter(key => files[key]?.[0]);
 
-          // upload file
-          const { data, error } = await client.storage
-            .from('images')
-            .upload(
-              `${req.body.username}-${keys}-${Date.now().toString()}`,
-              decode(base64),
-              {
-                cacheControl: '3600',
-                contentType: req.files[keys][0].mimetype,
-                upsert: false,
-              }
-            );
+        if (fileKeys.length > 0) {
+          const currentUser = await UserService.getUserProfileById(reqUser.id);
 
-          if (error) {
-            throw new Error('There was an error processing the form.');
-          }
+          for (const keys of fileKeys) {
+            const uploadedFile = files[keys][0];
 
-          // get the file public link
-          const { data: image } = client.storage
-            .from('images')
-            .getPublicUrl(data.path);
+            // upload file
+            const { data, error } = await client.storage
+              .from('images')
+              .upload(
+                `${req.body.username}-${keys}-${Date.now().toString()}`,
+                uploadedFile.buffer,
+                {
+                  cacheControl: '3600',
+                  contentType: uploadedFile.mimetype,
+                  upsert: false,
+                }
+              );
 
-          if (keys === 'avatar') {
-            req.body = { ...req.body, avatar: image.publicUrl };
-          } else if (keys === 'cover') {
-            req.body = { ...req.body, cover: image.publicUrl };
-          }
+            if (error) {
+              throw new Error('There was an error processing the form.');
+            }
 
-          // delete the old avatar or cover photo from the user
-          const currentUser = await UserService.getUserById(reqUser.id);
-          const imageLink =
-            keys === 'avatar' ? currentUser.avatar : currentUser.cover;
+            // get the file public link
+            const { data: image } = client.storage
+              .from('images')
+              .getPublicUrl(data.path);
 
-          const fileName = imageLink?.split('/images/')[1];
+            if (keys === 'avatar') {
+              req.body = { ...req.body, avatar: image.publicUrl };
+            } else if (keys === 'cover') {
+              req.body = { ...req.body, cover: image.publicUrl };
+            }
 
-          if (fileName && fileName !== 'default-avatar.jpg') {
-            await client.storage.from('images').remove([fileName]);
+            // delete the old avatar or cover photo from the user
+            const imageLink =
+              keys === 'avatar' ? currentUser.avatar : currentUser.cover;
+
+            const fileName = imageLink?.split('/images/')[1];
+
+            if (fileName && fileName !== 'default-avatar.jpg') {
+              await client.storage.from('images').remove([fileName]);
+            }
           }
         }
       }

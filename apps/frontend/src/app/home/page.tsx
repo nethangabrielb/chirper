@@ -16,8 +16,7 @@ import { PostType } from "@/types/post";
 
 const Home = () => {
   const queryClient = useQueryClient();
-  const postsContainerRef = useRef<HTMLDivElement>(null);
-  const [reachedBottom, setReachedBottom] = useState<boolean>(false);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [feedType, setFeedType] = useState<"default" | "followings">("default");
   // POSTS FEED CONTENT QUERY
   const {
@@ -25,6 +24,7 @@ const Home = () => {
     hasNextPage,
     fetchNextPage,
     isFetching,
+    isFetchingNextPage,
   } = useInfiniteQuery({
     queryKey: ["posts", feedType],
     initialPageParam: undefined,
@@ -52,24 +52,18 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    window.addEventListener("scroll", () => {
-      const elementRect = postsContainerRef.current?.getBoundingClientRect();
-      if (
-        Math.floor(elementRect?.bottom as number) ===
-        Math.floor(window.innerHeight)
-      ) {
-        setReachedBottom(true);
-      } else {
-        setReachedBottom(false);
+    const target = loadMoreRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        fetchNextPage();
       }
     });
-  }, []);
 
-  useEffect(() => {
-    if (reachedBottom === true && hasNextPage) {
-      fetchNextPage();
-    }
-  }, [reachedBottom]);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const refetchPosts = async () => {
     await queryClient.invalidateQueries({ queryKey: ["posts"] });
@@ -103,7 +97,6 @@ const Home = () => {
             "w-full border-x border-x-border",
             posts && posts.pages[0].data.length === 0 && "border-0 mt-20",
           )}
-          ref={postsContainerRef}
         >
           {/* PENDING STATE */}
           {posts &&
@@ -128,6 +121,8 @@ const Home = () => {
               <Spinner className="size-7 text-primary"></Spinner>
             </div>
           )}
+
+          <div ref={loadMoreRef} className="h-1" />
 
           <Activity
             mode={

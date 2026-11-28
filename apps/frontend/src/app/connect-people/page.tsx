@@ -4,7 +4,7 @@ import useUser from "@/stores/user.store";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRouter } from "nextjs-toploader/app";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 
 
 import FollowListRow from "@/components/follow-list";
@@ -18,10 +18,10 @@ import { User, UserPartial } from "@/types/user";
 const ConnectPeople = () => {
   const router = useRouter();
   const currentUser = useUser((state) => state.user) as User;
-  const followsContainer = useRef<HTMLElement>(null);
-  const [reachedBottom, setReachedBottom] = useState<boolean>(false);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const { data, fetchNextPage, isFetching, hasNextPage } = useInfiniteQuery({
+  const { data, fetchNextPage, isFetching, isFetchingNextPage, hasNextPage } =
+    useInfiniteQuery({
     queryKey: ["followListPage"],
     queryFn: async ({ pageParam }) => {
       const res = await userApi.getUserFollowList(pageParam);
@@ -45,21 +45,18 @@ const ConnectPeople = () => {
   }, []);
 
   useEffect(() => {
-    window.addEventListener("scroll", () => {
-      const elementRect = followsContainer.current?.getBoundingClientRect();
-      if (elementRect?.bottom === window.innerHeight) {
-        setReachedBottom(true);
-      } else {
-        setReachedBottom(false);
+    const target = loadMoreRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        fetchNextPage();
       }
     });
-  }, []);
 
-  useEffect(() => {
-    if (reachedBottom === true && hasNextPage) {
-      fetchNextPage();
-    }
-  }, [reachedBottom]);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
     <>
@@ -93,7 +90,6 @@ const ConnectPeople = () => {
             "flex flex-col border-x border-x-border",
             (isFetching && "h-svh") || (!data && "h-svh"),
           )}
-          ref={followsContainer}
         >
           {currentUser &&
             data?.pages?.map(
@@ -120,6 +116,7 @@ const ConnectPeople = () => {
               <Spinner className="size-7 text-primary"></Spinner>
             </div>
           )}
+          <div ref={loadMoreRef} className="h-1" />
         </main>
       </div>
     </>

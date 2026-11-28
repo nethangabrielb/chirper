@@ -1,5 +1,79 @@
+import { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../prisma/client.ts';
 import { Post } from '../types/post.ts';
+
+const postAuthorSelect = {
+  avatar: true,
+  username: true,
+  name: true,
+  id: true,
+  createdAt: true,
+  _count: {
+    select: {
+      Followers: true,
+      Followings: true,
+      Post: true,
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+const postCountSelect = {
+  select: {
+    Like: true,
+    replies: {
+      where: {
+        deleted: false,
+      },
+    },
+  },
+} satisfies Prisma.PostCountOutputTypeDefaultArgs;
+
+const repliesByLikesOrder = {
+  Like: {
+    _count: 'desc',
+  },
+} satisfies Prisma.PostOrderByWithRelationInput;
+
+const buildRepliesInclude = (orderBy: Prisma.PostOrderByWithRelationInput) =>
+  ({
+    where: {
+      deleted: false,
+    },
+    include: {
+      _count: postCountSelect,
+      user: {
+        select: postAuthorSelect,
+      },
+      Like: {
+        select: {
+          userId: true,
+        },
+      },
+      bookmarks: true,
+    },
+    orderBy,
+  }) satisfies Prisma.Post$repliesArgs;
+
+const basePostInclude = {
+  _count: postCountSelect,
+  user: {
+    select: postAuthorSelect,
+  },
+  Like: {
+    select: {
+      userId: true,
+    },
+  },
+  replies: buildRepliesInclude(repliesByLikesOrder),
+  bookmarks: true,
+} satisfies Prisma.PostInclude;
+
+const postWithParentReplyInclude = {
+  ...basePostInclude,
+  reply: {
+    include: basePostInclude,
+  },
+} satisfies Prisma.PostInclude;
 
 const postRepository = {
   create: (data: Post) => prisma.post.create({ data }),
@@ -7,80 +81,8 @@ const postRepository = {
     prisma.post.findUnique({
       where: { id },
       include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          where: {
-            deleted: false,
-          },
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
-        },
-        bookmarks: true,
+        ...basePostInclude,
+        replies: buildRepliesInclude({ createdAt: 'desc' }),
       },
     }),
   findAll: () =>
@@ -91,84 +93,7 @@ const postRepository = {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: 20,
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          where: {
-            deleted: false,
-          },
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: basePostInclude,
     }),
   findAllByCursor: (cursor: number) =>
     prisma.post.findMany({
@@ -180,84 +105,7 @@ const postRepository = {
       cursor: { id: cursor },
       skip: 1,
       take: 20,
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          where: {
-            deleted: false,
-          },
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: basePostInclude,
     }),
   findRepliesByUserId: (id: number) =>
     prisma.post.findMany({
@@ -271,158 +119,7 @@ const postRepository = {
       orderBy: {
         createdAt: 'desc',
       },
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        reply: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-            replies: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                bookmarks: true,
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-              },
-              orderBy: {
-                Like: {
-                  _count: 'desc',
-                },
-              },
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: postWithParentReplyInclude,
     }),
   findLikedPostsByUserId: (id: number) =>
     prisma.post.findMany({
@@ -437,158 +134,7 @@ const postRepository = {
       orderBy: {
         createdAt: 'desc',
       },
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        reply: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-            replies: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-                bookmarks: true,
-              },
-              orderBy: {
-                Like: {
-                  _count: 'desc',
-                },
-              },
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: postWithParentReplyInclude,
     }),
   findByBookmarked: (userId: number) =>
     prisma.bookmark.findMany({
@@ -596,161 +142,9 @@ const postRepository = {
       orderBy: {
         createdAt: 'desc',
       },
-
       include: {
         post: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            replies: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-                bookmarks: true,
-              },
-              orderBy: {
-                Like: {
-                  _count: 'desc',
-                },
-              },
-            },
-            reply: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-                bookmarks: true,
-                replies: {
-                  include: {
-                    _count: {
-                      select: {
-                        Like: true,
-                        replies: {
-                          where: {
-                            deleted: false,
-                          },
-                        },
-                      },
-                    },
-                    user: {
-                      select: {
-                        avatar: true,
-                        username: true,
-                        name: true,
-                        id: true,
-                        createdAt: true,
-                        _count: {
-                          select: {
-                            Followers: true,
-                            Followings: true,
-                            Post: true,
-                          },
-                        },
-                      },
-                    },
-                    Like: {
-                      select: {
-                        userId: true,
-                      },
-                    },
-                    bookmarks: true,
-                  },
-                  orderBy: {
-                    Like: {
-                      _count: 'desc',
-                    },
-                  },
-                },
-              },
-            },
-            bookmarks: true,
-          },
+          include: postWithParentReplyInclude,
         },
       },
     }),
@@ -762,158 +156,7 @@ const postRepository = {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: 20,
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        reply: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-            replies: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-                bookmarks: true,
-              },
-              orderBy: {
-                Like: {
-                  _count: 'desc',
-                },
-              },
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: postWithParentReplyInclude,
     }),
   findByFollowingCursor: (id: number, cursor: number) =>
     prisma.post.findMany({
@@ -925,158 +168,7 @@ const postRepository = {
       cursor: { id: cursor },
       skip: 1,
       take: 20,
-      include: {
-        _count: {
-          select: {
-            Like: true,
-            replies: {
-              where: {
-                deleted: false,
-              },
-            },
-          },
-        },
-        user: {
-          select: {
-            avatar: true,
-            username: true,
-            name: true,
-            id: true,
-            createdAt: true,
-            _count: {
-              select: {
-                Followers: true,
-                Followings: true,
-                Post: true,
-              },
-            },
-          },
-        },
-        Like: {
-          select: {
-            userId: true,
-          },
-        },
-        replies: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-          },
-          orderBy: {
-            Like: {
-              _count: 'desc',
-            },
-          },
-        },
-        reply: {
-          include: {
-            _count: {
-              select: {
-                Like: true,
-                replies: {
-                  where: {
-                    deleted: false,
-                  },
-                },
-              },
-            },
-            user: {
-              select: {
-                avatar: true,
-                username: true,
-                name: true,
-                id: true,
-                createdAt: true,
-                _count: {
-                  select: {
-                    Followers: true,
-                    Followings: true,
-                    Post: true,
-                  },
-                },
-              },
-            },
-            Like: {
-              select: {
-                userId: true,
-              },
-            },
-            bookmarks: true,
-            replies: {
-              include: {
-                _count: {
-                  select: {
-                    Like: true,
-                    replies: {
-                      where: {
-                        deleted: false,
-                      },
-                    },
-                  },
-                },
-                user: {
-                  select: {
-                    avatar: true,
-                    username: true,
-                    name: true,
-                    id: true,
-                    createdAt: true,
-                    _count: {
-                      select: {
-                        Followers: true,
-                        Followings: true,
-                        Post: true,
-                      },
-                    },
-                  },
-                },
-                Like: {
-                  select: {
-                    userId: true,
-                  },
-                },
-                bookmarks: true,
-              },
-              orderBy: {
-                Like: {
-                  _count: 'desc',
-                },
-              },
-            },
-          },
-        },
-        bookmarks: true,
-      },
+      include: postWithParentReplyInclude,
     }),
   findAuthorId: (id: number) =>
     prisma.post.findUnique({ where: { id }, select: { userId: true } }),

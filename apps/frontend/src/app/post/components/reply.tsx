@@ -70,10 +70,6 @@ const Reply = ({ reply }: Props) => {
     (currentLike: number, updatedLike: number) => currentLike + updatedLike,
   );
 
-  const refetchUserPosts = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["userProfilePage"] });
-  };
-
   const { optimisticBookmark, bookmarkMutation } = useBookmark({
     post,
     user,
@@ -103,7 +99,6 @@ const Reply = ({ reply }: Props) => {
       }
     },
     onSuccess: (res) => {
-      refetchUserPosts();
       if (res.message === "Post liked successfully") {
         setLikes((prev: number) => prev + 1);
         setUserHasLiked(true);
@@ -114,11 +109,12 @@ const Reply = ({ reply }: Props) => {
       }
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["post"] });
-      await queryClient.invalidateQueries({ queryKey: ["user"] });
-      await queryClient.invalidateQueries({ queryKey: ["posts"] });
-      await queryClient.invalidateQueries({ queryKey: ["userProfilePage"] });
-      await queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["post", post?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userProfilePage"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] }),
+      ]);
     },
   });
 

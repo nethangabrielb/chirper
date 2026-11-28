@@ -86,11 +86,12 @@ export const useLikes = (post: PostType | ReplyType, user: User) => {
       }
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["post"] });
-      await queryClient.invalidateQueries({ queryKey: ["user"] });
-      await queryClient.invalidateQueries({ queryKey: ["posts"] });
-      await queryClient.invalidateQueries({ queryKey: ["userProfilePage"] });
-      await queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["post", post.id] }),
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+        queryClient.invalidateQueries({ queryKey: ["userProfilePage"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookmarkedPosts"] }),
+      ]);
     },
   });
 

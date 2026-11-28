@@ -145,7 +145,9 @@ const Profile = () => {
   const user = useVisitedUser({ id }).visitedUser as User;
 
   const { data: posts } = useQuery({
-    queryKey: ["posts", feedType],
+    queryKey: ["posts", "profile", user?.id, feedType],
+    enabled:
+      Boolean(user?.id) && (feedType === "replies" || feedType === "likes"),
     queryFn: async () => {
       if (feedType === "replies") {
         const data = await postApi.getUserReplies(user ? user?.id : 0);
